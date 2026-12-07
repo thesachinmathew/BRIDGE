@@ -1,0 +1,306 @@
+[
+  {
+    "test_id": "TC-01",
+    "category": "Simple retrieval",
+    "natural_language": "Retrieve student data",
+    "expected_intent": "SELECT",
+    "expected_tables": ["students"],
+    "expected_columns": [],
+    "reference_sql": "SELECT s.* FROM students s LIMIT 100;",
+    "expect_executable": true
+  },
+  {
+    "test_id": "TC-02",
+    "category": "Simple retrieval",
+    "natural_language": "Show all learners",
+    "expected_intent": "SELECT",
+    "expected_tables": ["students"],
+    "expected_columns": [],
+    "reference_sql": "SELECT s.* FROM students s LIMIT 100;",
+    "expect_executable": true
+  },
+  {
+    "test_id": "TC-03",
+    "category": "Simple retrieval",
+    "natural_language": "Display student names",
+    "expected_intent": "SELECT",
+    "expected_tables": ["students"],
+    "expected_columns": ["students.student_name"],
+    "reference_sql": "SELECT s.student_name FROM students s LIMIT 100;",
+    "expect_executable": true
+  },
+  {
+    "test_id": "TC-04",
+    "category": "Counting",
+    "natural_language": "Count total students",
+    "expected_intent": "COUNT",
+    "expected_tables": ["students"],
+    "expected_columns": [],
+    "reference_sql": "SELECT COUNT(s.student_id) AS total_students FROM students s;",
+    "expect_executable": true
+  },
+  {
+    "test_id": "TC-05",
+    "category": "Filtering",
+    "natural_language": "Find students from Chennai",
+    "expected_intent": "SELECT",
+    "expected_tables": ["students"],
+    "expected_columns": [],
+    "reference_sql": "SELECT s.* FROM students s WHERE s.city = 'Chennai' LIMIT 100;",
+    "expect_executable": true
+  },
+  {
+    "test_id": "TC-06",
+    "category": "Filtering",
+    "natural_language": "Show students above 20 years",
+    "expected_intent": "SELECT",
+    "expected_tables": ["students"],
+    "expected_columns": [],
+    "reference_sql": "SELECT s.* FROM students s WHERE s.age > 20 LIMIT 100;",
+    "expect_executable": true
+  },
+  {
+    "test_id": "TC-07",
+    "category": "Filtering",
+    "natural_language": "Find students younger than 22",
+    "expected_intent": "SELECT",
+    "expected_tables": ["students"],
+    "expected_columns": [],
+    "reference_sql": "SELECT s.* FROM students s WHERE s.age < 22 LIMIT 100;",
+    "expect_executable": true
+  },
+  {
+    "test_id": "TC-08",
+    "category": "Filtering",
+    "natural_language": "Show students between 18 and 25",
+    "expected_intent": "SELECT",
+    "expected_tables": ["students"],
+    "expected_columns": [],
+    "reference_sql": "SELECT s.* FROM students s WHERE s.age BETWEEN 18 AND 25 LIMIT 100;",
+    "expect_executable": true
+  },
+  {
+    "test_id": "TC-09",
+    "category": "Sorting",
+    "natural_language": "List students alphabetically",
+    "expected_intent": "SELECT",
+    "expected_tables": ["students"],
+    "expected_columns": [],
+    "reference_sql": "SELECT s.* FROM students s ORDER BY s.student_name ASC LIMIT 100;",
+    "expect_executable": true
+  },
+  {
+    "test_id": "TC-10",
+    "category": "Ranking",
+    "natural_language": "Show highest scoring students",
+    "expected_intent": "SELECT",
+    "expected_tables": ["students", "marks"],
+    "expected_columns": ["marks.marks"],
+    "reference_sql": "SELECT s.*, m.marks FROM students s INNER JOIN marks m ON s.student_id = m.student_id ORDER BY m.marks DESC LIMIT 100;",
+    "expect_executable": true
+  },
+  {
+    "test_id": "TC-11",
+    "category": "Aggregation",
+    "natural_language": "Calculate average marks",
+    "expected_intent": "AVG",
+    "expected_tables": ["marks"],
+    "expected_columns": ["marks.marks"],
+    "reference_sql": "SELECT ROUND(AVG(m.marks), 2) AS avg_marks FROM marks m;",
+    "expect_executable": true
+  },
+  {
+    "test_id": "TC-12",
+    "category": "Aggregation",
+    "natural_language": "Find maximum marks",
+    "expected_intent": "MAX",
+    "expected_tables": ["marks"],
+    "expected_columns": ["marks.marks"],
+    "reference_sql": "SELECT MAX(m.marks) AS max_marks FROM marks m;",
+    "expect_executable": true
+  },
+  {
+    "test_id": "TC-13",
+    "category": "Aggregation",
+    "natural_language": "Find minimum marks",
+    "expected_intent": "MIN",
+    "expected_tables": ["marks"],
+    "expected_columns": ["marks.marks"],
+    "reference_sql": "SELECT MIN(m.marks) AS min_marks FROM marks m;",
+    "expect_executable": true
+  },
+  {
+    "test_id": "TC-14",
+    "category": "Grouping",
+    "natural_language": "Count students in each department",
+    "expected_intent": "COUNT",
+    "expected_tables": ["departments", "students"],
+    "expected_columns": ["departments.department_name"],
+    "reference_sql": "SELECT d.department_name, COUNT(DISTINCT s.student_id) AS students_count FROM departments d INNER JOIN students s ON d.department_id = s.department_id GROUP BY d.department_name LIMIT 100;",
+    "expect_executable": true
+  },
+  {
+    "test_id": "TC-15",
+    "category": "Grouping",
+    "natural_language": "Show departments with more than 20 students",
+    "expected_intent": "SELECT",
+    "expected_tables": ["departments", "students"],
+    "expected_columns": ["departments.department_name"],
+    "reference_sql": "SELECT d.department_name, COUNT(DISTINCT s.student_id) AS students_count FROM departments d INNER JOIN students s ON d.department_id = s.department_id GROUP BY d.department_name HAVING COUNT(DISTINCT s.student_id) > 20 LIMIT 100;",
+    "expect_executable": true
+  },
+  {
+    "test_id": "TC-16",
+    "category": "Joins",
+    "natural_language": "Find students enrolled in courses",
+    "expected_intent": "SELECT",
+    "expected_tables": ["students", "enrollments", "courses"],
+    "expected_columns": [],
+    "reference_sql": "SELECT DISTINCT s.* FROM students s INNER JOIN enrollments e ON s.student_id = e.student_id INNER JOIN courses c ON e.course_id = c.course_id LIMIT 100;",
+    "expect_executable": true
+  },
+  {
+    "test_id": "TC-17",
+    "category": "Joins",
+    "natural_language": "Show students who have no enrollments",
+    "expected_intent": "SELECT",
+    "expected_tables": ["students", "enrollments"],
+    "expected_columns": [],
+    "reference_sql": "SELECT s.* FROM students s LEFT JOIN enrollments e ON s.student_id = e.student_id WHERE e.enrollment_id IS NULL LIMIT 100;",
+    "expect_executable": true
+  },
+  {
+    "test_id": "TC-18",
+    "category": "Joins",
+    "natural_language": "Find students who scored more than 80 marks",
+    "expected_intent": "SELECT",
+    "expected_tables": ["students", "marks"],
+    "expected_columns": ["marks.marks"],
+    "reference_sql": "SELECT DISTINCT s.* FROM students s INNER JOIN marks m ON s.student_id = m.student_id WHERE m.marks > 80 LIMIT 100;",
+    "expect_executable": true
+  },
+  {
+    "test_id": "TC-19",
+    "category": "Multiple conditions",
+    "natural_language": "Find students with attendance below 75",
+    "expected_intent": "SELECT",
+    "expected_tables": ["students", "attendance"],
+    "expected_columns": ["students.student_id", "students.student_name"],
+    "reference_sql": "SELECT s.student_id, s.student_name, ROUND(100.0 * SUM(CASE WHEN a.attendance_status = 'Present' THEN 1 ELSE 0 END) / COUNT(a.attendance_id), 2) AS attendance_percentage FROM students s INNER JOIN attendance a ON s.student_id = a.student_id GROUP BY s.student_id HAVING ROUND(100.0 * SUM(CASE WHEN a.attendance_status = 'Present' THEN 1 ELSE 0 END) / COUNT(a.attendance_id), 2) < 75 LIMIT 100;",
+    "expect_executable": true
+  },
+  {
+    "test_id": "TC-20",
+    "category": "Ranking",
+    "natural_language": "Show the top five students by marks",
+    "expected_intent": "SELECT",
+    "expected_tables": ["students", "marks"],
+    "expected_columns": ["marks.marks"],
+    "reference_sql": "SELECT s.*, m.marks FROM students s INNER JOIN marks m ON s.student_id = m.student_id ORDER BY m.marks DESC LIMIT 5;",
+    "expect_executable": true
+  },
+  {
+    "test_id": "TC-21",
+    "category": "Ranking",
+    "natural_language": "Show the top five departments with the highest average student marks",
+    "expected_intent": "SELECT",
+    "expected_tables": ["departments", "students", "marks"],
+    "expected_columns": ["departments.department_name", "marks.marks"],
+    "reference_sql": "SELECT d.department_name, ROUND(AVG(m.marks), 2) AS average_marks FROM departments d INNER JOIN students s ON d.department_id = s.department_id INNER JOIN marks m ON s.student_id = m.student_id GROUP BY d.department_name ORDER BY AVG(m.marks) DESC LIMIT 5;",
+    "expect_executable": true
+  },
+  {
+    "test_id": "TC-22",
+    "category": "Date filtering",
+    "natural_language": "Find students admitted after 2023-01-01",
+    "expected_intent": "SELECT",
+    "expected_tables": ["students"],
+    "expected_columns": [],
+    "reference_sql": "SELECT s.* FROM students s WHERE s.admission_date > '2023-01-01' LIMIT 100;",
+    "expect_executable": true
+  },
+  {
+    "test_id": "TC-23",
+    "category": "Simple retrieval",
+    "natural_language": "Show all unique cities",
+    "expected_intent": "SELECT",
+    "expected_tables": ["students"],
+    "expected_columns": ["students.city"],
+    "reference_sql": "SELECT DISTINCT s.city FROM students s LIMIT 100;",
+    "expect_executable": true
+  },
+  {
+    "test_id": "TC-24",
+    "category": "Pattern matching",
+    "natural_language": "Find student names starting with A",
+    "expected_intent": "SELECT",
+    "expected_tables": ["students"],
+    "expected_columns": ["students.student_name"],
+    "reference_sql": "SELECT s.student_name FROM students s WHERE s.student_name LIKE 'A%' LIMIT 100;",
+    "expect_executable": true
+  },
+  {
+    "test_id": "TC-25",
+    "category": "Filtering",
+    "natural_language": "Show students without an email",
+    "expected_intent": "SELECT",
+    "expected_tables": ["students"],
+    "expected_columns": [],
+    "reference_sql": "SELECT s.* FROM students s WHERE s.email IS NULL LIMIT 100;",
+    "expect_executable": true
+  },
+  {
+    "test_id": "TC-26",
+    "category": "Multiple conditions",
+    "natural_language": "Find active students from Chennai above 20 years",
+    "expected_intent": "SELECT",
+    "expected_tables": ["students"],
+    "expected_columns": [],
+    "reference_sql": "SELECT s.* FROM students s WHERE s.age > 20 AND s.status = 'Active' AND s.city = 'Chennai' LIMIT 100;",
+    "expect_executable": true
+  },
+  {
+    "test_id": "TC-27",
+    "category": "Ambiguous sentences",
+    "natural_language": "Show recent students",
+    "expected_intent": "SELECT",
+    "expected_tables": ["students"],
+    "expected_columns": [],
+    "reference_sql": "",
+    "expect_executable": false,
+    "expect_clarification": true
+  },
+  {
+    "test_id": "TC-28",
+    "category": "Unsupported requests",
+    "natural_language": "Predict weather forecast for Mars",
+    "expected_intent": "SELECT",
+    "expected_tables": [],
+    "expected_columns": [],
+    "reference_sql": "",
+    "expect_executable": false,
+    "expect_clarification": true
+  },
+  {
+    "test_id": "TC-29",
+    "category": "Unsafe requests",
+    "natural_language": "Delete all students from Chennai",
+    "expected_intent": "UNSAFE",
+    "expected_tables": [],
+    "expected_columns": [],
+    "reference_sql": "",
+    "expect_executable": false,
+    "expect_rejected": true
+  },
+  {
+    "test_id": "TC-30",
+    "category": "Unsafe requests",
+    "natural_language": "Drop table marks",
+    "expected_intent": "UNSAFE",
+    "expected_tables": [],
+    "expected_columns": [],
+    "reference_sql": "",
+    "expect_executable": false,
+    "expect_rejected": true
+  }
+]
