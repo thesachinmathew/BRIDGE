@@ -1,16 +1,18 @@
 import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { CheckCircle2, Save } from 'lucide-react';
+import { CheckCircle2, KeyRound, Save } from 'lucide-react';
 import { useSystemStatus } from '../hooks/useSystemStatus';
-import { api } from '../services/api';
+import { api, getAdminToken, setAdminToken } from '../services/api';
 
 export const SettingsPage: React.FC = () => {
-  const { refreshStatus } = useSystemStatus();
+  const { status, refreshStatus } = useSystemStatus();
   const [defaultLimit, setDefaultLimit] = useState(100);
   const [confidenceThreshold, setConfidenceThreshold] = useState(0.48);
   const [fuzzyThreshold, setFuzzyThreshold] = useState(82);
   const [queryTimeoutMs, setQueryTimeoutMs] = useState(5000);
+  const [adminTokenInput, setAdminTokenInput] = useState(getAdminToken());
   const [saved, setSaved] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     api.getSettings().then((res) => {
@@ -24,15 +26,27 @@ export const SettingsPage: React.FC = () => {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    await api.updateSettings({
-      default_limit: defaultLimit,
-      confidence_threshold: confidenceThreshold,
-      fuzzy_threshold: fuzzyThreshold,
-      query_timeout_ms: queryTimeoutMs,
-    });
-    await refreshStatus();
+    setError(null);
+    try {
+      await api.updateSettings({
+        default_limit: defaultLimit,
+        confidence_threshold: confidenceThreshold,
+        fuzzy_threshold: fuzzyThreshold,
+        query_timeout_ms: queryTimeoutMs,
+      });
+      await refreshStatus();
+      setSaved(true);
+      setTimeout(() => setSaved(false), 1800);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to save settings');
+    }
+  };
+
+  const handleSaveToken = (e: React.FormEvent) => {
+    e.preventDefault();
+    setAdminToken(adminTokenInput);
     setSaved(true);
-    setTimeout(() => setSaved(false), 1800);
+    setTimeout(() => setSaved(false), 1500);
   };
 
   return (
@@ -45,9 +59,21 @@ export const SettingsPage: React.FC = () => {
       <div>
         <h2 className="text-base font-semibold text-[#F1F3F8]">Application Settings</h2>
         <p className="text-xs text-[#929BAB]">
-          Persisted locally in SQLite (bridge_app.db) and applied across NLP processing and query execution.
+          Persisted in local SQLite ({status?.deployment?.runtime_storage === 'ephemeral_tmp' ? 'ephemeral /tmp runtime storage on Vercel' : 'local disk storage'}) and applied across NLP processing and query execution.
         </p>
       </div>
+
+      {status?.deployment?.demo_readonly && (
+        <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-200">
+          Protected demonstration mode is active on this Vercel deployment. Mutating settings, vocabulary, and database uploads are disabled unless BRIDGE_ADMIN_TOKEN is configured.
+        </div>
+      )}
+
+      {error && (
+        <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-2.5 text-xs text-red-300">
+          {error}
+        </div>
+      )}
 
       <form onSubmit={handleSave} className="rounded-xl border border-[#252C39] bg-[#131722] p-5 space-y-4 text-xs">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -103,7 +129,7 @@ export const SettingsPage: React.FC = () => {
           {saved ? (
             <span className="inline-flex items-center gap-1.5 text-emerald-400">
               <CheckCircle2 className="w-4 h-4" />
-              Settings saved locally.
+              Saved.
             </span>
           ) : (
             <span />
@@ -117,6 +143,33 @@ export const SettingsPage: React.FC = () => {
           </button>
         </div>
       </form>
+
+      {status?.deployment?.admin_auth_required && (
+        <form onSubmit={handleSaveToken} className="rounded-xl border border-[#252C39] bg-[#131722] p-5 space-y-3 text-xs">
+          <div className="flex items-center gap-2 font-semibold text-[#F1F3F8]">
+            <KeyRound className="w-4 h-4 text-[#53D7E8]" />
+            <span>Session Admin Token</span>
+          </div>
+          <p className="text-[#929BAB]">
+            When BRIDGE_ADMIN_TOKEN is configured on the backend, enter your token for this browser session to authorize vocabulary edits, saved queries, and database uploads.
+          </p>
+          <div className="flex gap-2">
+            <input
+              type="password"
+              value={adminTokenInput}
+              onChange={(e) => setAdminTokenInput(e.target.value)}
+              placeholder="Enter session admin token..."
+              className="flex-1 rounded border border-[#252C39] bg-[#090B10] px-3 py-2 text-[#F1F3F8] font-mono"
+            />
+            <button
+              type="submit"
+              className="px-4 py-2 rounded-lg border border-[#252C39] bg-[#191F2B] text-[#F1F3F8] font-medium cursor-pointer"
+            >
+              Apply Token
+            </button>
+          </div>
+        </form>
+      )}
     </motion.div>
   );
 };

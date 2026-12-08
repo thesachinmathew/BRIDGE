@@ -14,14 +14,38 @@ import type {
 } from '../types/bridge';
 
 const API_BASE = '/api';
+const ADMIN_TOKEN_STORAGE_KEY = 'bridge_admin_token';
+
+export function getAdminToken(): string {
+  try {
+    return sessionStorage.getItem(ADMIN_TOKEN_STORAGE_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+export function setAdminToken(token: string): void {
+  try {
+    const cleaned = token.trim();
+    if (cleaned) {
+      sessionStorage.setItem(ADMIN_TOKEN_STORAGE_KEY, cleaned);
+    } else {
+      sessionStorage.removeItem(ADMIN_TOKEN_STORAGE_KEY);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const adminToken = getAdminToken();
   const res = await fetch(`${API_BASE}${path}`, {
+    ...init,
     headers: {
       'Content-Type': 'application/json',
+      ...(adminToken ? { 'X-Bridge-Admin-Token': adminToken } : {}),
       ...(init?.headers ?? {}),
     },
-    ...init,
   });
   if (!res.ok) {
     let message = `HTTP ${res.status}`;
@@ -51,7 +75,6 @@ export const api = {
     request<{
       connected: boolean;
       active_database: string | null;
-      active_database_path: string | null;
       table_count: number;
       total_records: number;
       available_databases: AvailableDatabase[];
@@ -68,8 +91,10 @@ export const api = {
   uploadDatabase: async (file: File) => {
     const formData = new FormData();
     formData.append('file', file);
+    const adminToken = getAdminToken();
     const res = await fetch(`${API_BASE}/database/upload`, {
       method: 'POST',
+      headers: adminToken ? { 'X-Bridge-Admin-Token': adminToken } : undefined,
       body: formData,
     });
     if (!res.ok) {

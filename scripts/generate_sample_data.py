@@ -8,8 +8,9 @@ from datetime import date, timedelta
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-DATA_DIR = BASE_DIR / "data"
-SAMPLE_DB_PATH = DATA_DIR / "sample_database.db"
+BACKEND_DATA_DIR = BASE_DIR / "backend" / "data"
+ROOT_DATA_DIR = BASE_DIR / "data"
+SAMPLE_DB_PATH = BACKEND_DATA_DIR / "sample_database.db"
 
 
 DEPARTMENTS = [
@@ -338,6 +339,22 @@ def generate_sample_database(db_path: Path = SAMPLE_DB_PATH) -> dict[str, int]:
     return counts
 
 
+def sync_sample_database(target_paths: list[Path] | None = None) -> list[Path]:
+    """Generate sample_database.db into backend/data/ and sync to root data/ if present."""
+    import shutil
+
+    generate_sample_database(SAMPLE_DB_PATH)
+    synced = [SAMPLE_DB_PATH]
+    extra_targets = target_paths if target_paths is not None else [ROOT_DATA_DIR / "sample_database.db"]
+    for dst in extra_targets:
+        if dst.resolve() != SAMPLE_DB_PATH.resolve():
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(SAMPLE_DB_PATH, dst)
+            synced.append(dst)
+    return synced
+
+
 if __name__ == "__main__":
-    summary = generate_sample_database()
-    print(f"Generated sample database at {SAMPLE_DB_PATH}: {summary}")
+    summary = generate_sample_database(SAMPLE_DB_PATH)
+    synced = sync_sample_database()
+    print(f"Generated sample database at {synced}: {summary}")

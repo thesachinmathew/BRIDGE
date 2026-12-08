@@ -60,8 +60,8 @@ def parse_conditions(
     conditions: list[QueryCondition] = []
     used_value_tokens: set[int] = set()
 
-    # 1. LEFT JOIN + IS NULL pattern: "students who have no enrollments"
-    if "LEFT_JOIN" in intent.operations and links.joins:
+    # 1. LEFT JOIN + IS NULL pattern: "students who have no enrollments" / "students without enrollments"
+    if any(j.join_type == "LEFT JOIN" for j in links.joins):
         for j in links.joins:
             if j.join_type == "LEFT JOIN":
                 rt_schema = schema.tables.get(j.right_table)

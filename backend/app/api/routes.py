@@ -6,9 +6,9 @@ import time
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, File, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 
-from app.core.config import ENGINE_NAME, ENGINE_VERSION, SAMPLE_DB_PATH
+from app.core.config import ADMIN_TOKEN, DEMO_READONLY, ENGINE_NAME, ENGINE_VERSION, IS_VERCEL
 from app.nlp.normalizer import normalize_text
 from app.nlp.phrase_matcher import match_vocabulary
 from app.nlp.tokenizer import tokenize
@@ -25,6 +25,7 @@ from app.schemas.api_models import (
     VocabularyImportRequest,
     VocabularyTestRequest,
 )
+from app.security.auth import require_admin_access
 from app.services.container import container
 
 router = APIRouter(prefix="/api")
@@ -83,7 +84,8 @@ def system_status() -> dict[str, Any]:
     query_stats = container.app_store.get_query_stats()
     connected = container.db_manager.is_connected
     schema = container.db_manager.get_schema() if connected else None
-    settings = container.app_store.get_settings()
+    raw_settings = container.app_store.get_settings()
+    safe_settings = {k: v for k, v in raw_settings.items() if k != "active_db_path"}
 
     return {
         "backend_status": "online",
@@ -92,7 +94,6 @@ def system_status() -> dict[str, Any]:
         "nlp_engine_version": ENGINE_VERSION,
         "database_connected": connected,
         "active_database": schema.database_name if schema else None,
-        "active_database_path": schema.database_path if schema else None,
         "table_count": len(schema.tables) if schema else 0,
         "total_records": schema.total_records if schema else 0,
         "relationship_count": len(schema.relationships) if schema else 0,
@@ -106,7 +107,13 @@ def system_status() -> dict[str, Any]:
             "INNER JOIN", "LEFT JOIN", "GROUP BY", "HAVING", "ORDER BY", "LIMIT",
         ],
         "suggested_queries": _generate_schema_suggestions(schema),
-        "settings": settings,
+        "settings": safe_settings,
+        "deployment": {
+            "is_vercel": IS_VERCEL,
+            "demo_readonly": DEMO_READONLY,
+            "admin_auth_required": bool(ADMIN_TOKEN),
+            "runtime_storage": "ephemeral_tmp" if IS_VERCEL else "local_disk",
+        },
     }
 
 
@@ -119,7 +126,6 @@ def get_database_info() -> dict[str, Any]:
     return {
         "connected": connected,
         "active_database": schema.database_name if schema else None,
-        "active_database_path": schema.database_path if schema else None,
         "table_count": len(schema.tables) if schema else 0,
         "total_records": schema.total_records if schema else 0,
         "available_databases": container.db_manager.list_available_databases(),
@@ -148,10 +154,10 @@ def get_table_records(
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
-@router.post("/database/connect")
+@router.post("/database/connect", dependencies=[Depends(require_admin_access)])
 def connect_database(req: DatabaseConnectRequest) -> dict[str, Any]:
-    target = SAMPLE_DB_PATH if req.path == "sample" else Path(req.path)
     try:
+        target = container.db_manager.resolve_database_identifier(req.path)
         schema = container.db_manager.connect(target)
         container.app_store.update_settings(
             {"active_db_path": schema.database_path, "active_db_name": schema.database_name}
@@ -161,7 +167,7 @@ def connect_database(req: DatabaseConnectRequest) -> dict[str, Any]:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
-@router.post("/database/upload")
+@router.post("/database/upload", dependencies=[Depends(require_admin_access)])
 async def upload_database(file: UploadFile = File(...)) -> dict[str, Any]:
     if not file.filename:
         raise HTTPException(status_code=400, detail="Uploaded file must have a filename.")
@@ -177,7 +183,7 @@ async def upload_database(file: UploadFile = File(...)) -> dict[str, Any]:
         raise HTTPException(status_code=400, detail=f"Invalid SQLite file: {exc}") from exc
 
 
-@router.post("/database/disconnect")
+@router.post("/database/disconnect", dependencies=[Depends(require_admin_access)])
 def disconnect_database() -> dict[str, Any]:
     container.db_manager.disconnect()
     return {"connected": False, "active_database": None}
@@ -282,7 +288,7 @@ def list_vocabulary(search: str | None = None, category: str | None = None) -> d
     return {"entries": entries, "stats": stats}
 
 
-@router.post("/vocabulary")
+@router.post("/vocabulary", dependencies=[Depends(require_admin_access)])
 def create_vocabulary_entry(req: VocabularyEntryCreate) -> dict[str, Any]:
     try:
         entry = container.vocab_repo.create_entry(req.model_dump())
@@ -292,7 +298,7 @@ def create_vocabulary_entry(req: VocabularyEntryCreate) -> dict[str, Any]:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
-@router.put("/vocabulary/{entry_id}")
+@router.put("/vocabulary/{entry_id}", dependencies=[Depends(require_admin_access)])
 def update_vocabulary_entry(entry_id: int, req: VocabularyEntryUpdate) -> dict[str, Any]:
     payload = {k: v for k, v in req.model_dump().items() if v is not None}
     try:
@@ -305,7 +311,7 @@ def update_vocabulary_entry(entry_id: int, req: VocabularyEntryUpdate) -> dict[s
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
-@router.delete("/vocabulary/{entry_id}")
+@router.delete("/vocabulary/{entry_id}", dependencies=[Depends(require_admin_access)])
 def delete_vocabulary_entry(entry_id: int) -> dict[str, Any]:
     deleted = container.vocab_repo.delete_entry(entry_id)
     if not deleted:
@@ -353,7 +359,7 @@ def test_vocabulary_sentence(req: VocabularyTestRequest) -> dict[str, Any]:
     }
 
 
-@router.post("/vocabulary/import")
+@router.post("/vocabulary/import", dependencies=[Depends(require_admin_access)])
 def import_vocabulary(req: VocabularyImportRequest) -> dict[str, Any]:
     summary = container.vocab_repo.bulk_import(req.entries, overwrite=req.overwrite)
     total = container.nlp_processor.reload_vocabulary()
@@ -592,7 +598,7 @@ def get_query_history(limit: int = 200, search: str | None = None, status: str |
     return {"history": items, "stats": container.app_store.get_query_stats()}
 
 
-@router.delete("/query/history")
+@router.delete("/query/history", dependencies=[Depends(require_admin_access)])
 def clear_query_history() -> dict[str, Any]:
     removed = container.app_store.clear_history()
     return {"cleared": removed}
@@ -603,14 +609,14 @@ def get_saved_queries() -> dict[str, Any]:
     return {"saved_queries": container.app_store.list_saved_queries()}
 
 
-@router.post("/query/saved")
+@router.post("/query/saved", dependencies=[Depends(require_admin_access)])
 def create_saved_query(req: SavedQueryCreate) -> dict[str, Any]:
     db_name = container.db_manager.active_database_name or "sample_database.db"
     created = container.app_store.create_saved_query({**req.model_dump(), "database_name": db_name})
     return {"saved_query": created}
 
 
-@router.put("/query/saved/{query_id}")
+@router.put("/query/saved/{query_id}", dependencies=[Depends(require_admin_access)])
 def update_saved_query(query_id: int, req: SavedQueryUpdate) -> dict[str, Any]:
     payload = {k: v for k, v in req.model_dump().items() if v is not None}
     updated = container.app_store.update_saved_query(query_id, payload)
@@ -619,7 +625,7 @@ def update_saved_query(query_id: int, req: SavedQueryUpdate) -> dict[str, Any]:
     return {"saved_query": updated}
 
 
-@router.delete("/query/saved/{query_id}")
+@router.delete("/query/saved/{query_id}", dependencies=[Depends(require_admin_access)])
 def delete_saved_query(query_id: int) -> dict[str, Any]:
     deleted = container.app_store.delete_saved_query(query_id)
     if not deleted:
@@ -629,14 +635,17 @@ def delete_saved_query(query_id: int) -> dict[str, Any]:
 
 @router.get("/settings")
 def get_settings() -> dict[str, Any]:
-    return {"settings": container.app_store.get_settings()}
+    raw_settings = container.app_store.get_settings()
+    safe_settings = {k: v for k, v in raw_settings.items() if k != "active_db_path"}
+    return {"settings": safe_settings}
 
 
-@router.put("/settings")
+@router.put("/settings", dependencies=[Depends(require_admin_access)])
 def update_settings(req: SettingsUpdateRequest) -> dict[str, Any]:
     updates = {k: v for k, v in req.model_dump().items() if v is not None}
     updated = container.app_store.update_settings(updates)
-    return {"settings": updated}
+    safe_settings = {k: v for k, v in updated.items() if k != "active_db_path"}
+    return {"settings": safe_settings}
 
 
 @router.get("/performance")

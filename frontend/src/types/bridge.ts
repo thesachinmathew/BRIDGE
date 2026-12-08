@@ -16,6 +16,12 @@ export interface SystemStatus {
   supported_operations: string[];
   suggested_queries: Array<{ label: string; query: string }>;
   settings: Record<string, string>;
+  deployment?: {
+    is_vercel: boolean;
+    demo_readonly: boolean;
+    admin_auth_required: boolean;
+    runtime_storage: string;
+  };
 }
 
 export interface QueryStats {
@@ -93,7 +99,6 @@ export interface TableSchema {
 
 export interface DatabaseSchema {
   database_name: string;
-  database_path: string;
   table_count: number;
   total_records: number;
   tables: TableSchema[];

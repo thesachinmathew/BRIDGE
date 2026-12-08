@@ -7,11 +7,10 @@ import type { AvailableDatabase } from '../types/bridge';
 import { formatBytes } from '../utils/export';
 
 export const DatabaseConnectionsPage: React.FC = () => {
-  const { refreshStatus } = useSystemStatus();
+  const { status, refreshStatus } = useSystemStatus();
   const [info, setInfo] = useState<{
     connected: boolean;
     active_database: string | null;
-    active_database_path: string | null;
     table_count: number;
     total_records: number;
     available_databases: AvailableDatabase[];
@@ -105,6 +104,12 @@ export const DatabaseConnectionsPage: React.FC = () => {
           )}
         </div>
       </div>
+
+      {status?.deployment?.demo_readonly && (
+        <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-200">
+          Protected demonstration mode is active: read-only SQL querying on the sample database is enabled, while database uploads and switching are restricted unless an Admin Token is configured on the server.
+        </div>
+      )}
 
       {error && (
         <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-2.5 text-xs text-red-300">

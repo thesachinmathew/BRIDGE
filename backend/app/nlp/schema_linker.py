@@ -285,7 +285,19 @@ def link_schema(
         if mt in schema.tables and mt not in required_tables:
             required_tables.append(mt)
 
-    is_left_join_null = "LEFT_JOIN" in intent.operations
+    has_table_exclusion = any(
+        m.canonical_operation == "IS_NULL_OR_EXCLUDE"
+        and any(
+            tm.table_name != primary_table and m.end_token_idx < tm.token_index <= m.end_token_idx + 3
+            for tm in entities.table_mentions
+        )
+        and not any(
+            m.end_token_idx < cm.token_index <= m.end_token_idx + 3
+            for cm in entities.column_mentions
+        )
+        for m in matches
+    )
+    is_left_join_null = ("LEFT_JOIN" in intent.operations) or has_table_exclusion
     preferred_via = set(mentioned_tables)
     joins: list[JoinStep] = []
     joined_so_far: set[str] = {primary_table}

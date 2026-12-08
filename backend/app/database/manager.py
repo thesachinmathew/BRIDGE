@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
-from app.core.config import QUERY_TIMEOUT_SECONDS, SAMPLE_DB_PATH, UPLOADS_DIR
+from app.core.config import MAX_UPLOAD_SIZE_BYTES, QUERY_TIMEOUT_SECONDS, SAMPLE_DB_PATH, UPLOADS_DIR
 
 
 @dataclass
@@ -62,7 +62,6 @@ class DatabaseSchema:
     def to_dict(self) -> dict[str, Any]:
         return {
             "database_name": self.database_name,
-            "database_path": self.database_path,
             "table_count": len(self.tables),
             "total_records": self.total_records,
             "tables": [
@@ -187,13 +186,14 @@ class DatabaseManager:
                     "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
                 ).fetchall()
                 conn.close()
+                is_sample = path.resolve() == SAMPLE_DB_PATH.resolve()
                 items.append(
                     {
                         "name": path.name,
-                        "path": str(path.resolve()),
+                        "path": "sample" if is_sample else f"upload:{path.name}",
                         "size_bytes": path.stat().st_size,
                         "table_count": len(tables),
-                        "is_sample": path.resolve() == SAMPLE_DB_PATH.resolve(),
+                        "is_sample": is_sample,
                         "is_active": self.is_connected and self.active_db_path == path.resolve(),
                     }
                 )
@@ -201,10 +201,26 @@ class DatabaseManager:
                 continue
         return items
 
+    def resolve_database_identifier(self, identifier: str) -> Path:
+        """Resolve a safe database identifier ('sample' or 'upload:<name>') without exposing arbitrary paths."""
+        raw = (identifier or "").strip()
+        if raw in {"sample", SAMPLE_DB_PATH.name}:
+            return SAMPLE_DB_PATH
+        name = raw.removeprefix("upload:")
+        if not name or "/" in name or "\\" in name or ".." in name:
+            raise ValueError("Invalid database identifier.")
+        candidate = (UPLOADS_DIR / name).resolve()
+        if candidate.parent != UPLOADS_DIR.resolve() or not candidate.exists():
+            raise ValueError(f"Database '{name}' was not found in available databases.")
+        return candidate
+
     def save_uploaded_database(self, filename: str, raw_bytes: bytes) -> Path:
+        if len(raw_bytes) > MAX_UPLOAD_SIZE_BYTES:
+            raise ValueError(f"Uploaded file exceeds maximum allowed size ({MAX_UPLOAD_SIZE_BYTES // (1024 * 1024)} MB).")
         safe_name = re.sub(r"[^a-zA-Z0-9_.-]+", "_", Path(filename).name)
         if not safe_name.endswith((".db", ".sqlite", ".sqlite3")):
             safe_name += ".db"
+        UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
         target = UPLOADS_DIR / safe_name
         target.write_bytes(raw_bytes)
         try:
